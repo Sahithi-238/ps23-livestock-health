@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Livestock Health</title>
+<style>
+  body{font-family:sans-serif;max-width:480px;margin:auto;padding:16px}
+  input,select,button{font-size:16px;padding:8px;margin:4px 0}
+  #list label{display:block;padding:4px}
+  button{width:100%}
+  #out{font-size:18px;margin-top:12px}
+</style>
+<select id="lang"><option value="en">English</option><option value="te">తెలుగు</option><option value="hi">हिन्दी</option></select>
+<p id="lp"></p><input type="file" id="photo" accept="image/*">
+<p id="la"></p><input type="number" id="age" min="1" value="4">
+<p id="lt"></p><input type="number" id="temp" step="0.1" value="101.5">
+<p id="ls"></p><div id="list"></div>
+<button id="go"></button>
+<div id="out"></div>
+<script>
+const $ = id => document.getElementById(id);
+const T = {
+ en:{lp:'Photo',la:'Age (years)',lt:'Temperature (°F)',ls:'Choose symptoms (up to 3)',go:'Check',
+     vet:'Please confirm with a vet.',note:'Photo and symptoms do not match. Please show the animal to a vet.',
+     healthy:'Photo looks healthy, but symptoms suggest possible:',need:'Add a photo and at least one symptom.',err:'Something went wrong. Try again.',HIGH:'Urgent',MEDIUM:'See a vet soon'},
+ te:{lp:'ఫోటో',la:'వయస్సు (సంవత్సరాలు)',lt:'ఉష్ణోగ్రత (°F)',ls:'లక్షణాలు ఎంచుకోండి (3 వరకు)',go:'పరీక్షించండి',
+     vet:'దయచేసి పశు వైద్యుడిని సంప్రదించి నిర్ధారించుకోండి.',note:'ఫోటో, లక్షణాలు సరిపోలడం లేదు. పశువును వైద్యుడికి చూపించండి.',
+     healthy:'ఫోటో ఆరోగ్యంగా కనిపిస్తోంది, కానీ లక్షణాల ప్రకారం ఈ వ్యాధి ఉండవచ్చు:',need:'ఫోటో, కనీసం ఒక లక్షణం ఇవ్వండి.',err:'లోపం జరిగింది. మళ్ళీ ప్రయత్నించండి.',HIGH:'అత్యవసరం',MEDIUM:'త్వరలో వైద్యుడికి చూపించండి'},
+ hi:{lp:'फ़ोटो',la:'उम्र (साल)',lt:'तापमान (°F)',ls:'लक्षण चुनें (3 तक)',go:'जाँच करें',
+     vet:'कृपया पशु चिकित्सक से पुष्टि करें।',note:'फ़ोटो और लक्षण मेल नहीं खाते। पशु को डॉक्टर को दिखाएँ।',
+     healthy:'फ़ोटो स्वस्थ दिखती है, पर लक्षणों के अनुसार यह रोग हो सकता है:',need:'फ़ोटो और कम से कम एक लक्षण दें।',err:'कुछ गड़बड़ हुई। फिर कोशिश करें।',HIGH:'तुरंत ध्यान दें',MEDIUM:'जल्द डॉक्टर को दिखाएँ'}
+};
+const D = {
+ 'foot and mouth':{en:'Foot-and-mouth disease',te:'గాలికుంటు వ్యాధి',hi:'खुरपका-मुँहपका रोग'},
+ 'lumpy virus':{en:'Lumpy skin disease',te:'లంపీ చర్మ వ్యాధి',hi:'लम्पी त्वचा रोग'},
+ 'anthrax':{en:'Anthrax',te:'ఆంత్రాక్స్',hi:'एंथ्रेक्स'},
+ 'blackleg':{en:'Blackleg',te:'జబ్బ వాపు',hi:'लंगड़ा बुखार'},
+ 'pneumonia':{en:'Pneumonia',te:'న్యుమోనియా',hi:'निमोनिया'}
+};
+const S = {
+ 'blisters on gums':['చిగుళ్లపై బొబ్బలు','मसूड़ों पर छाले'],
+ 'blisters on hooves':['గిట్టలపై బొబ్బలు','खुरों पर छाले'],
+ 'blisters on mouth':['నోటిలో బొబ్బలు','मुँह में छाले'],
+ 'blisters on tongue':['నాలుకపై బొబ్బలు','जीभ पर छाले'],
+ 'chest discomfort':['ఛాతీలో ఇబ్బంది','छाती में तकलीफ़'],
+ 'chills':['వణుకు','कंपकंपी'],
+ 'crackling sound':['వాపును నొక్కితే కరకర శబ్దం','सूजन दबाने पर चरचराहट'],
+ 'depression':['నీరసంగా ఉండటం','सुस्ती'],
+ 'difficulty walking':['నడవలేకపోవడం','चलने में कठिनाई'],
+ 'fatigue':['అలసట','थकान'],
+ 'lameness':['కుంటడం','लंगड़ाना'],
+ 'loss of appetite':['మేత తినకపోవడం','भूख न लगना'],
+ 'painless lumps':['నొప్పి లేని గడ్డలు','बिना दर्द की गांठें'],
+ 'shortness of breath':['ఆయాసం','साँस फूलना'],
+ 'sores on gums':['చిగుళ్లపై పుండ్లు','मसूड़ों पर घाव'],
+ 'sores on hooves':['గిట్టలపై పుండ్లు','खुरों पर घाव'],
+ 'sores on mouth':['నోటిలో పుండ్లు','मुँह में घाव'],
+ 'sores on tongue':['నాలుకపై పుండ్లు','जीभ पर घाव'],
+ 'sweats':['చెమటలు','पसीना'],
+ 'swelling in abdomen':['పొట్ట వాపు','पेट में सूजन'],
+ 'swelling in extremities':['కాళ్ల చివర్ల వాపు','पैरों के सिरों में सूजन'],
+ 'swelling in limb':['కాలు వాపు','पैर में सूजन'],
+ 'swelling in muscle':['కండరాల వాపు','मांसपेशी में सूजन'],
+ 'swelling in neck':['మెడ వాపు','गर्दन में सूजन']
+};
+let names = [], last = null;
+function label(n){ const l=$('lang').value; return l==='en' || !S[n] ? n : S[n][l==='te'?0:1]; }
+function draw(){
+  const l=$('lang').value, on=[...document.querySelectorAll('#list input:checked')].map(x=>x.value);
+  for (const k of ['lp','la','lt','ls','go']) $(k).textContent=T[l][k];
+  $('list').replaceChildren(...names.map(n=>{
+    const lab=document.createElement('label'), box=document.createElement('input');
+    box.type='checkbox'; box.value=n; box.checked=on.includes(n);
+    box.onchange=()=>{ if(document.querySelectorAll('#list input:checked').length>3) box.checked=false; };
+    lab.append(box,' '+label(n)); return lab;
+  }));
+  show();
+}
+function show(){
+  if(!last) return;
+  const l=$('lang').value;
+  let text=D[last.result] ? D[last.result][l] : '';
+  if(!text){ const d=last.result.split('possible ')[1]; text=T[l].healthy+' '+D[d][l]; }
+  const lines=[text, T[l][last.urgency], last.note ? T[l].note : '', T[l].vet];
+  $('out').replaceChildren(...lines.filter(x=>x).map(x=>{const p=document.createElement('p');p.textContent=x;return p;}));
+}
+$('lang').onchange=draw;
+$('go').onclick=async()=>{
+  const l=$('lang').value, on=[...document.querySelectorAll('#list input:checked')].map(x=>x.value);
+  last=null;
+  if(!$('photo').files[0] || !on.length){ $('out').textContent=T[l].need; return; }
+  const f=new FormData();
+  f.append('photo',$('photo').files[0]); f.append('symptoms',on.join(','));
+  f.append('age',$('age').value); f.append('temperature',$('temp').value);
+  $('out').textContent='...';
+  try{ const r=await fetch('/predict',{method:'POST',body:f}); if(!r.ok) throw 0; last=await r.json(); show(); }
+  catch(e){ $('out').textContent=T[l].err; }
+};
+fetch('/symptoms').then(r=>r.json()).then(x=>{names=x;draw();});
+</script>

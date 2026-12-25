@@ -54,3 +54,13 @@ async def predict(photo: UploadFile = File(...), symptoms: str = Form(...),
     return {'result': result, 'urgency': urgency, 'advice': 'Please confirm with a vet.', 'note': note, 'image': img, 'symptoms': sym}
 
 
+
+from fastapi.responses import FileResponse
+
+@app.get("/")
+def home():
+    return FileResponse('src/index.html')
+
+@app.get("/symptoms")
+def symptom_list():
+    return [c for c in sm['columns'] if c not in ('age', 'temperature')]
